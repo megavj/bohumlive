@@ -224,13 +224,13 @@
     $("#sidebar").hidden = mode !== "aside";
     $("#main").classList.toggle("admin-main", page === "admin");
   }
-  // PC 오른쪽 칸: '인기 글' 제목 목록만 둔다(본문을 먼저 그린 뒤 따로 채운다).
-  async function fillAside(stamp) {
-    if (document.body.dataset.layout !== "aside" || !sb || !window.matchMedia("(min-width: 800px)").matches) return;
+  const desktopAside = () => window.matchMedia("(min-width: 800px)").matches;
+  async function fillAside(stamp, best) {
+    if (document.body.dataset.layout !== "aside" || !sb || !desktopAside()) return;
     try {
-      const { data, error } = await sb.rpc("bl_read", { p_scope: "best", p_args: {} });
-      if (error || stamp !== renderId) return;
-      const list = (data?.best || []).filter((p) => p.id !== params.get("id")).slice(0, 10);
+      if (!Array.isArray(best)) best = (await fetchRead("best")).best;
+      if (stamp !== renderId) return;
+      const list = (best || []).filter((p) => p.id !== params.get("id")).slice(0, 10);
       $("#sidebar").innerHTML = list.length
         ? `<section class="side-best" data-testid="side-best"><h2>인기 글</h2><ol>${list.map((p, i) => `<li><a href="${uri("post.html", { id: p.id })}"><span class="side-rank">${i + 1}</span><span class="side-title">${E(p.title)}</span></a></li>`).join("")}</ol></section>`
         : "";
@@ -415,24 +415,72 @@
     } catch {}
     return true;
   }
-  // 글 맨 아래: 같은 채널의 다른 글(본문을 먼저 그린 뒤 따로 채운다)
-  async function fillMorePosts(stamp) {
+  // 묶음이 없는 서버에서만 같은 채널 글을 추가로 읽는다.
+  async function fillMorePosts(stamp, posts) {
     const slot = $("[data-more-posts]");
     if (!slot || !sb) return;
     try {
-      const { data, error } = await sb.rpc("bl_read", { p_scope: "posts", p_args: { channel_id: slot.dataset.channel, limit: 8 } });
-      if (error || stamp !== renderId || !slot.isConnected) return;
-      const list = (data?.posts || []).filter((x) => x.id !== slot.dataset.post && !x.pinned).slice(0, 5);
+      if (!Array.isArray(posts)) posts = (await fetchRead("posts", { channel_id: slot.dataset.channel, limit: 8 })).posts;
+      if (stamp !== renderId || !slot.isConnected) return;
+      const list = (posts || []).filter((x) => x.id !== slot.dataset.post && !x.pinned).slice(0, 5);
       if (!list.length) return;
       slot.innerHTML = `<div class="box-head"><h2>‘${E(slot.dataset.name)}’ 채널의 다른 글</h2><a class="box-more" href="${uri("channel.html", { id: slot.dataset.channel })}" aria-label="${E(slot.dataset.name)} 채널 더보기">더보기</a></div><div class="item-list">${feeds(list)}</div>`;
       slot.hidden = false;
     } catch {}
   }
-  async function post() {
-    const id = params.get("id");
-    if (!id) return empty("글을 선택해 주세요.", "홈이나 채널에서 읽을 글을 선택할 수 있어요.");
-    const d = await read("post", { id, ...(firstView(id) ? { view: "1" } : {}) });
-    current = d;
+  let pendingPostRead = null;
+  function loadPost(id) {
+    const userId = session?.user?.id ?? null;
+    const previous = pendingPostRead;
+    if (previous?.id === id && previous.userId === userId) return previous;
+    // 겹친 새로고침은 조회 한 번을 함께 쓴다. 로그인 상태가 바뀌면 내용은 새로 받는다.
+    const result = (async () => {
+      let countView = firstView(id);
+      if (previous?.id === id) {
+        const prior = await previous.result.catch(() => null);
+        if (prior?.countView && prior.deferred) countView = true;
+      }
+      const sameUser = () => (session?.user?.id ?? null) === userId;
+      const view = countView ? { view: "1" } : {};
+      // 구 서버는 bundle_id를 모른다. 회원 상태 확인 전에 알림을 읽거나 조회수를 올리지 않게 한다.
+      const args = { ...(userId ? { bundle_id: id } : { id }), bundle: "1", ...(desktopAside() ? { aside: "1" } : {}), ...view };
+      let data = {}, me = null, deferred = true;
+      if (sameUser()) {
+        data = await fetchRead("post", args);
+        deferred = !!data.bundle || !!userId;
+        if (userId && !data.bundle && sameUser()) {
+          me = await fetchRead("me");
+          if (me.viewer?.status !== "withdrawn" && sameUser()) {
+            data = await fetchRead("post", { id, ...view });
+            deferred = false;
+          }
+        }
+      }
+      return { data, me, countView, deferred };
+    })();
+    return (pendingPostRead = { id, userId, result });
+  }
+  async function recordPostVisit(d, stamp, countView) {
+    const id = d.post.id;
+    const previousViewer = viewer;
+    const previousUnread = viewer?.unread_count;
+    const previousBellSeq = bellSeq;
+    try {
+      const visit = await fetchRead("post_visit", { id, ...(countView ? { view: "1" } : {}) });
+      if (stamp !== renderId || current !== d) return;
+      if (Number.isInteger(visit.views)) {
+        d.post.views = visit.views;
+        const count = $(".post-info .stat-eye");
+        if (count) count.outerHTML = stat("eye", "조회수", visit.views, true);
+      }
+      if (viewer && visit.viewer && viewer === previousViewer && viewer.unread_count === previousUnread && bellSeq === previousBellSeq) {
+        viewer.unread_count = visit.viewer.unread_count;
+        paintBell();
+      }
+    } catch {} // 결과를 모르는 조회수 쓰기는 중복을 피하려고 재시도하지 않는다.
+  }
+  function post(d) {
+    if (!d) return empty("글을 선택해 주세요.", "홈이나 채널에서 읽을 글을 선택할 수 있어요.");
     const p = d.post;
     if (!p)
       return d.unavailable_reason === "not_found"
@@ -440,7 +488,7 @@
         : `<section class="section"><h1>${d.unavailable_reason === "temporary_hidden" ? "운영 검토를 위해 임시 가림한 글입니다" : "글을 표시할 수 없어요"}</h1><p class="notice">이 글은 삭제되었거나 신고 접수에 따른 운영 검토로 가려졌습니다. 임시조치는 접수 후 최대 30일 안에 검토합니다.${d.hidden_until ? `<br>검토 예정: ${E(date(d.hidden_until))}` : ""}</p><a class="btn" href="/channel.html">다른 글 보기</a><a class="btn" href="/help.html">신고·이의신청 안내</a></section>`;
     // 브라우저 탭·방문 기록에 글 제목이 보이게 한다.
     if (p.title) document.title = `${p.title} | 보험라이브`;
-    const following = !!mine?.follows?.includes(p.channel_id);
+    const following = d.bundle?.following ?? !!mine?.follows?.includes(p.channel_id);
     const menu = moreMenu(
       [
         `<button type="button" data-do="share" data-testid="post-copy">${icon("link")} 링크 복사</button>`,
@@ -1789,31 +1837,60 @@
     else location.reload();
   }
   let accountChecked = false;
+  let discardingSession = false;
+  async function discardSession() {
+    discardingSession = true;
+    try {
+      await sb.auth.signOut({ scope: "local" }).catch(() => {});
+      clearLocalSession();
+      accountChecked = false;
+    } finally {
+      discardingSession = false;
+    }
+  }
   async function refresh() {
     const stamp = ++renderId;
     current = null;
     if (!policyHTML || stamp > 1) $("#content").innerHTML = skeleton;
+    let postRead;
     try {
       const r = await sb.auth.getSession();
+      if (stamp !== renderId) return;
       session = r.data.session;
       viewer = null;
       mine = null;
       if (session && !accountChecked) {
         const { data, error } = await sb.auth.getUser();
+        if (stamp !== renderId) return;
         if (!error && data?.user) accountChecked = true;
         else if (error && [401, 403, 404].includes(error.status)) {
           // 서버에서 지워졌거나 만료된 계정의 기록이 기기에 남은 경우
-          await sb.auth.signOut({ scope: "local" }).catch(() => {});
-          clearLocalSession();
+          await discardSession();
           notify("로그인이 만료되었어요. 다시 로그인해 주세요.");
         }
       }
-      if (session) {
-        mine = await read("me");
-        if (viewer?.status === "withdrawn") {
-          await sb.auth.signOut({ scope: "local" }).catch(() => {});
-          clearLocalSession();
+      const postId = page === "post" && params.get("id");
+      let postData, countView = false;
+      if (postId) {
+        postRead = loadPost(postId);
+        let detail = await postRead.result;
+        if (stamp !== renderId) return;
+        if (session && (detail.me?.viewer?.status === "withdrawn" || detail.data.viewer?.status === "withdrawn")) {
+          await discardSession();
+          if (stamp !== renderId) return;
+          postRead = loadPost(postId);
+          detail = await postRead.result;
+          if (stamp !== renderId) return;
         }
+        postData = applyViewer(detail.data);
+        current = postData;
+        mine = detail.me;
+        countView = detail.countView;
+      } else if (session) {
+        const me = await fetchRead("me");
+        if (stamp !== renderId) return;
+        mine = applyViewer(me);
+        if (viewer?.status === "withdrawn") await discardSession();
       }
       let html;
       if (policyHTML) html = page === "help" ? policyHTML.replace("<!--inquiry-->", () => inquiryForm()) : policyHTML;
@@ -1823,7 +1900,7 @@
           channels: channelList,
           channel: postList,
           search: postList,
-          post,
+          post: () => post(postData),
           write,
           login,
           verify,
@@ -1846,8 +1923,8 @@
       if (session) rememberName();
       layout();
       $("#content").innerHTML = html;
-      fillAside(stamp);
-      fillMorePosts(stamp);
+      fillAside(stamp, postData?.bundle?.best);
+      fillMorePosts(stamp, postData?.bundle?.more_posts);
       {
         const chips = $(".chan-chips"),
           on = chips && $(".active", chips);
@@ -1859,12 +1936,17 @@
       updateDisplay();
       if (wantsNickname()) $("#content").insertAdjacentHTML("afterbegin", nickPromptHTML());
       if (page === "post") jumpToHash();
+      if (postData?.post && postData.bundle && (countView || session)) {
+        recordPostVisit(postData, stamp, countView);
+      }
     } catch (err) {
       if (stamp !== renderId) return;
       booting = false;
       layout();
       $("#content").innerHTML =
         `<section class="section"><h1>${/fetch|network|Failed|Load failed/i.test(String(err?.message || "")) ? "인터넷 연결을 확인해 주세요" : "요청을 처리하지 못했어요"}</h1><p class="error" role="alert">${E(safeError(err))}</p>${btn("다시 시도", "refresh", "", true)} <a class="btn" href="/index.html">홈으로</a></section>`;
+    } finally {
+      if (stamp === renderId && pendingPostRead === postRead) pendingPostRead = null;
     }
   }
   async function requireWriting(why = "") {
@@ -2652,6 +2734,10 @@
     sb.auth.onAuthStateChange((event, newSession) => {
       if (event === "INITIAL_SESSION") return;
       if (event === "SIGNED_OUT") {
+        // 계정 확인 중 직접 지운 경우에는 진행 중인 refresh가 손님 화면까지 그린다.
+        if (discardingSession) return;
+        ++renderId;
+        accountChecked = false;
         session = null;
         viewer = null;
         mine = null;
