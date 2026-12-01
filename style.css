@@ -4872,27 +4872,9 @@ h2 {
 .like-btn .like-ico-on { display: none; fill: #f52121; }
 .like-btn[aria-pressed="true"] .like-ico-off { display: none; }
 .like-btn[aria-pressed="true"] .like-ico-on { display: inline-block; }
-.post-actions .like-btn--post {
-  --like-dot-bg: #fbfafd;
-  --like-dot-color: #ebe8f1;
-  --like-dot-size: 1px;
-  --like-dot-space: 22px;
-  gap: 0.5em;
-  padding: 0 0.9em;
-  border: 1px solid var(--line);
-  border-radius: 0.35em;
-  background:
-    linear-gradient(90deg, var(--like-dot-bg) calc(var(--like-dot-space) - var(--like-dot-size)), transparent 1%) center / var(--like-dot-space) var(--like-dot-space),
-    linear-gradient(var(--like-dot-bg) calc(var(--like-dot-space) - var(--like-dot-size)), transparent 1%) center / var(--like-dot-space) var(--like-dot-space),
-    var(--like-dot-color);
-  box-shadow: 0 1px 6px rgba(36, 33, 43, 0.06);
-  color: var(--ink);
-  font-weight: 700;
-}
-.post-actions .like-btn--post .like-text { font-weight: 800; }
-.post-actions .like-btn--post:hover:not(:disabled) { border-color: #d9d3e6; }
-.post-actions .like-btn--post[aria-pressed="true"] { color: var(--ink); border-color: #f3c5c5; }
+.post-actions .like-btn--post { gap: 0.5em; padding: 0; border: 0; border-radius: 0; background: none; box-shadow: none; }
 .post-actions .like-btn--post:disabled { opacity: 0.6; cursor: default; }
+/* 2026-12-01 이사님: 외곽 상자·점무늬 배경 제거(사이트 바탕 그대로), 하트 바뀜·흔들림만 유지 */
 @media (prefers-reduced-motion: no-preference) {
   .like-btn.toggle-pop .like-ico-on { animation: like-wiggle 0.5s ease-in-out; }
   @keyframes like-wiggle {
