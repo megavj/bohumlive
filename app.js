@@ -141,11 +141,17 @@
     if (/[가-힣]/.test(msg) && msg.length < 260 && !/eyJ|secret|token|password|service_role/i.test(msg)) return msg;
     return "요청을 처리하지 못했어요. 새로고침 후 다시 시도해 주세요.";
   }
-  async function read(scope, args = {}) {
+  async function fetchRead(scope, args = {}) {
     const { data, error } = await sb.rpc("bl_read", { p_scope: scope, p_args: args });
     if (error) throw error;
-    if (data?.viewer !== undefined) viewer = data.viewer;
     return data || {};
+  }
+  function applyViewer(data) {
+    if (data.viewer !== undefined) viewer = data.viewer;
+    return data;
+  }
+  async function read(scope, args) {
+    return applyViewer(await fetchRead(scope, args));
   }
   async function act(action, payload = {}) {
     const { data, error } = await sb.rpc("bl_action", { p_action: action, p_payload: payload });
@@ -181,6 +187,8 @@
           : page === "company"
             ? "company"
             : "";
+    const navState = (selected, exact = true) =>
+      selected ? `class="active" aria-current="${exact ? "page" : "location"}"` : "";
     // 글쓰기는 머리줄의 연필 하나로만 들어간다(채널 화면에서는 그 채널이 미리 골라진다).
     // 2026-11-23 글 화면에서도 그 글의 채널이 미리 골라진다(layout 은 화면 내용을 읽은 뒤 그려진다).
     const writeChan = page === "channel" ? params.get("id") : page === "post" ? current?.post?.channel_id : "";
@@ -198,7 +206,7 @@
           : `<a class="header-login" href="${E(loginUrl())}">로그인·가입</a>`
     }`;
     $("#header").innerHTML =
-      `<header class="site-header"><div class="header-inner"><div class="topbar"><a class="wordmark" href="/index.html" aria-label="보험라이브 홈"><picture><source media="(prefers-reduced-motion: reduce)" srcset="/assets/logo-live-3d-still.png?v=20261120a"><source media="(max-width: 799px)" type="image/webp" srcset="/assets/logo-live-3d-m.webp?v=20261120a"><source media="(max-width: 799px)" srcset="/assets/logo-live-3d-m.gif?v=20261120a"><source type="image/webp" srcset="/assets/logo-live-3d.webp?v=20261120a"><img class="wm-logo" src="/assets/logo-live-3d.gif?v=20261120a" alt="보험라이브" width="320" height="96" decoding="async" fetchpriority="high"></picture></a><nav class="primary-nav" aria-label="주 메뉴"><a class="${active === "home" ? "active" : ""}" href="/index.html">홈</a><a class="${active === "channels" ? "active" : ""}" href="/channels.html">채널</a>${/* 2026-11-12 이사님: 상단 '보험사 리뷰' 숨김(추후 개편). 되돌리려면 이 줄의 a 태그 복원 */""}${isAdmin() ? `<a class="${page === "admin" ? "active" : ""}" href="/admin/" data-testid="admin-nav">관리자</a>` : ""}</nav><form class="header-search" action="/search.html" role="search"><input aria-label="검색어" name="q" placeholder="궁금한 내용 검색" value="${page === "search" ? E(params.get("q") || "") : ""}" maxlength="100"><button aria-label="검색">${icon("search")}</button></form><div class="header-tools">${tools}</div></div>${isOwner() ? '<p class="status-banner" data-testid="owner-permissions">대표 관리자 · 모든 권한 · 인증 면제</p>' : ""}</div></header>`;
+      `<header class="site-header"><div class="header-inner"><div class="topbar"><a class="wordmark" href="/index.html" aria-label="보험라이브 홈"><picture><source media="(prefers-reduced-motion: reduce)" srcset="/assets/logo-live-3d-still.png?v=20261120a"><source media="(max-width: 799px)" type="image/webp" srcset="/assets/logo-live-3d-m.webp?v=20261202polish"><source media="(max-width: 799px)" srcset="/assets/logo-live-3d-m.gif?v=20261120a"><source type="image/webp" srcset="/assets/logo-live-3d.webp?v=20261202polish"><img class="wm-logo" src="/assets/logo-live-3d.gif?v=20261120a" alt="보험라이브" width="320" height="96" decoding="async" fetchpriority="high"></picture></a><nav class="primary-nav" aria-label="주 메뉴"><a ${navState(active === "home")} href="/index.html">홈</a><a ${navState(active === "channels", page === "channels")} href="/channels.html">채널</a>${/* 2026-11-12 이사님: 상단 '보험사 리뷰' 숨김(추후 개편). 되돌리려면 이 줄의 a 태그 복원 */""}${isAdmin() ? `<a ${navState(page === "admin")} href="/admin/" data-testid="admin-nav">관리자</a>` : ""}</nav><form class="header-search" action="/search.html" role="search"><input aria-label="검색어" name="q" placeholder="궁금한 내용 검색" value="${page === "search" ? E(params.get("q") || "") : ""}" maxlength="100"><button aria-label="검색">${icon("search")}</button></form><div class="header-tools">${tools}</div></div>${isOwner() ? '<p class="status-banner" data-testid="owner-permissions">대표 관리자 · 모든 권한 · 인증 면제</p>' : ""}</div></header>`;
     $("#footer").innerHTML =
       `<footer class="site-footer"><nav class="footer-links" aria-label="서비스 정책"><a href="/terms.html">이용약관</a><a href="/privacy.html"><b>개인정보처리방침</b></a><a href="/rules.html">커뮤니티 운영정책</a><a href="/help.html">운영 안내·권리침해 신고</a></nav><p class="footer-note">보험라이브는 무료 커뮤니티입니다. 보라 답변은 참고용이며 보험 모집·가입 권유·광고와 개인정보 게시는 금지합니다.</p><p class="footer-note footer-copy">© ${new Date().getFullYear()} 보험라이브</p></footer>`;
     // 오른쪽 칸: 안내 상자·글쓰기 버튼을 두지 않는다. 목록·글 화면(PC)에서만 '인기 글' 제목 목록을 채운다.
@@ -355,15 +363,21 @@
   async function postList() {
     const q = params.get("q") || "";
     let id = params.get("id") || "";
-    const cd = await read("channels");
+    const slug = params.get("channel");
+    const sort = params.get("sort") === "popular" ? "popular" : "latest";
+    const listArgs = { ...(q ? { q } : {}), sort, limit: 20 };
+    // 전체 목록·검색은 채널 확인을 기다릴 필요가 없다. 회원 상태는 이전과 같은 순서로 반영한다.
+    const [cd, unfiltered] = await Promise.all([
+      read("channels"),
+      id || slug ? null : fetchRead("posts", listArgs),
+    ]);
     channels = cd.channels || [];
-    if (!id && params.get("channel")) id = channels.find((c) => c.slug === params.get("channel"))?.id || "";
+    if (!id && slug) id = channels.find((c) => c.slug === slug)?.id || "";
     const channel = channels.find((c) => c.id === id);
     const isSearch = page === "search";
     if (id && !channel && !isSearch) return empty("채널을 찾을 수 없어요.", "채널 목록에서 다시 골라 주세요.");
-    const sort = params.get("sort") === "popular" ? "popular" : "latest";
-    const listArgs = { ...(id ? { channel_id: id } : {}), ...(q ? { q } : {}), sort, limit: 20 };
-    const d = await read("posts", listArgs);
+    if (id) listArgs.channel_id = id;
+    const d = unfiltered ? applyViewer(unfiltered) : await read("posts", listArgs);
     const posts = d.posts || [];
     const opts = { mixed: !channel };
     current = { list: { args: listArgs, offset: posts.length, opts } };
@@ -1509,135 +1523,7 @@
     const tabCount = { verifications: Number(t.verifications) || 0, reports: Number(t.reports) || 0, ai: Number(t.ai_review) || 0, inquiries: Number(t.inquiries) || 0 };
     return `<section class="section admin-page"><div class="section-head"><h1>관리자 모드</h1><span class="status-badge">${isOwner() ? "대표 관리자 · 모든 권한" : "관리자"}</span></div><nav class="admin-tabs" aria-label="관리 메뉴">${adminSections.map(([id, label]) => `<a class="chip ${section === id ? "active" : ""}" href="${uri("admin/", { section: id })}">${label}${tabCount[id] ? ` <span class="tab-count">${tabCount[id]}</span>` : ""}</a>`).join("")}</nav><h2>${E(adminSections.find(([s]) => s === section)?.[1] || "대시보드")}</h2>${adminRender[sec](d)}</section>`;
   }
-  const policyDocs = {
-    terms: `<h1>이용약관</h1>
-<p class="document-meta">시행일: 2026년 11월 11일 · 최종 수정일: 2026년 11월 22일 · 보험라이브</p>
-<p class="document-meta">변경 요지: 필수 이용 조건과 회원 권리 중심으로 간결하게 정리했습니다.</p>
-<h2>1. 서비스와 가입</h2>
-<p>보험라이브는 성인 보험설계사를 위한 무료 커뮤니티이며 결제 기능은 없습니다. Google 또는 이메일로 로그인한 회원은 회원 전용 글·댓글·보라 답변을 읽고 글·댓글을 작성합니다. 설계사 인증을 마치지 않은 회원은 이름 옆 소속이 ‘소속 미확인’으로 표시되며, 회사 리뷰는 현재 소속이 인증된 회원만 작성합니다. 게시물 신고는 설계사 인증을 마친 회원만 할 수 있습니다.</p>
-<h2>2. 회원의 의무</h2>
-<p>가입 정보와 증빙은 본인의 현재 정보로 제출하고, 소속이 바뀌면 재인증을 신청해 주세요. 개인정보·고객자료 게시, 타인의 권리 침해, 불법정보, 광고·모집, 사칭·계정 거래, 도배·조작·악의적 신고는 금지합니다.</p>
-<h2>3. 공개 범위와 익명 표시</h2>
-<p>일반 채널에는 회사명과 닉네임 첫 글자·별표 3개를, 완전익명 채널에는 ‘익명’을 표시하며 원글 작성자의 댓글은 ‘글쓴이’로 구분합니다. 익명은 화면 표시 방식이며, 운영팀은 작성자 확인 사유를 기록합니다. 방문자에게는 채널별로 본문 전체 또는 앞 300자, 운영팀 글은 전체, 회사 리뷰는 앞 300자를 공개하므로 글쓰기 화면에서 공개 범위를 확인해 주세요.</p>
-<h2>4. 게시물의 권리</h2>
-<p>글·댓글·리뷰의 저작권은 작성자 등 권리자에게 남습니다. 운영팀은 서비스 운영과 신고 처리에 필요한 범위에서 게시물을 무료·비독점적으로 저장·복제·표시·전송하며, 서비스 밖 광고·판매에는 이용하지 않습니다. 타인의 저작물은 허락을 받거나 법에서 허용하는 범위에서 이용해 주세요.</p>
-<h2>5. 보험 정보</h2>
-<p>회원 글과 리뷰는 개인 의견이며, 보험라이브는 보험계약 판매·중개나 가입·해지 권유 서비스를 제공하지 않습니다. 상품 가입 권유, 상담 고객 유치와 모집 광고는 금지하며, 계약 판단에는 해당 약관과 보험사의 공식 자료를 확인해 주세요.</p>
-<h2>6. 보라(AI) 답변</h2>
-<p>‘보라(AI) 답변 허용하기’를 켠 글의 제목·본문과 이어 묻기 흐름을 개인정보 제거 후 Anthropic의 Claude에 전달합니다. 보험 자료와 웹, 공개된 일반 채널의 동료 글·댓글을 참고하며 출처·사전 검수 없이 AI 표시와 참고용 안내를 붙여 댓글로 공개합니다. 회원 누구나 보라 답변에 답글로 이어서 물을 수 있고, 첫 답변 포함 글당 최대 5회입니다. 글쓴이는 동료 댓글 1개를 채택·변경·취소할 수 있습니다. 오류 가능성이 있으므로 공식 자료를 확인하고, 오류·권리침해는 신고해 주세요. 댓글에 ‘@보라’를 붙여 부르면 AI 허용 여부·채널과 관계없이 그 글의 제목·본문과 해당 댓글 흐름을 같은 방식으로 개인정보 제거 후 보라(AI)에 전달하고, 보라가 그 댓글에 답글로 답합니다. @보라 호출은 하루·글당 횟수 제한이 없습니다.</p>
-<h2>7. 이용 제한과 권리침해 처리</h2>
-<p>운영팀은 위반 정도·피해·반복 여부에 따라 게시물 가림·삭제, 인증 보완·반려, 일시 또는 계속적 이용 제한을 적용하고 사유와 결과를 알립니다. 권리침해 신고는 소명을 검토해 삭제 등 필요한 조치를 하며, 판단이 어렵거나 다툼이 예상될 때는 최대 30일 임시조치 후 미결 건을 자동 복구하되 별도 법정 절차를 우선합니다. 신고 방법과 이의신청은 <a class="text-link" href="/help.html">운영 안내·권리침해 신고</a>에서 확인해 주세요.</p>
-<h2>8. 탈퇴</h2>
-<p>내 정보에서 언제든 탈퇴하며, 탈퇴 즉시 회원 전용 접근이 중단됩니다. 남은 글·댓글·리뷰는 일반 채널에서 ‘탈퇴한 회원’, 익명 채널에서 ‘익명’·‘글쓴이’로 표시되므로 게시를 중단할 콘텐츠는 탈퇴 전에 삭제해 주세요. 화면 삭제는 원문 파기와 다르며, 보관·파기와 삭제 요청은 <a class="text-link" href="/privacy.html">개인정보처리방침</a>에 따릅니다.</p>
-<h2>9. 서비스·약관 변경</h2>
-<p>예정된 서비스 중단·중요 변경은 이유와 시점을 미리 공지하고 긴급 조치는 사후 안내합니다. 약관 변경 내용·이유·시행일은 일반 변경 7일 전, 불리하거나 중요한 변경 30일 전에 공지하며 별도 동의가 필요한 변경은 동의를 받습니다. 답변이 없다는 이유로 동의로 보지 않으며, 회원은 이의를 제기하거나 탈퇴할 권리가 있습니다.</p>
-<h2>10. 책임과 분쟁</h2>
-<p>운영팀과 회원은 각자의 고의·과실에 따른 법적 책임을 집니다. 분쟁에는 대한민국 법령을 적용하며 법령이 정한 관할 법원에서 해결합니다.</p>
-<h2>11. 운영자와 문의</h2>
-<p>운영자: 김선미 · 이메일 <a class="text-link" href="mailto:bohumlive.help@gmail.com">bohumlive.help@gmail.com</a>. 문의·이의신청은 로그인 후 <a class="text-link" href="/help.html#inquiry">운영팀 문의</a> 또는 이메일로 보내 주세요.</p>`,
-    privacy: `<h1>개인정보처리방침</h1>
-<p class="document-meta">시행일: 2026년 11월 11일 · 최종 수정일: 2026년 11월 22일 · 보험라이브</p>
-<p class="document-meta">변경 요지: 처리 항목·기간과 권리행사 안내를 간결하게 정리하고 이전 판 전문을 삭제했습니다.</p>
-<h2>1. 처리 목적과 항목</h2>
-<ul class="policy-list">
-<li><b>로그인·회원 관리</b>: 이메일, 로그인 방식, 제공자의 계정 식별정보·메타정보, 가입·마지막 로그인 시각을 받아 계정을 확인·관리합니다.</li>
-<li><b>설계사 인증</b>: 이름·닉네임·현재 소속·연락처·설계사 고유번호·증빙 사진 1장으로 설계사와 소속을 확인합니다. 중복 가입 확인값, 심사 상태·시각·사유, 글자인식 비교 결과와 일부 가린 요약도 처리합니다.</li>
-<li><b>커뮤니티 제공</b>: 글·댓글·리뷰, 좋아요·저장·팔로우·댓글 채택, 조회·이용 시각, 알림, 보라 답변 허용 여부를 게시·집계·알림에 이용합니다.</li>
-<li><b>보라(AI) 답변 생성</b>: AI를 허용한 글 또는 댓글에서 ‘@보라’로 부른 글의 제목·본문, 이어 묻기·@보라 호출 질문·답변, 생성·처리 내역을 이용합니다. 보험 자료와 웹, 공개된 일반 채널의 동료 글·댓글을 참고하되 출처는 표시하지 않습니다. 작성자 정보·개인정보는 AI에 보내기 전에 제거하며 고객 자료는 이용하지 않습니다.</li>
-<li><b>신고·문의 처리</b>: 신고·이의신청·문의 내용, 관련 계정·게시물과 처리 내역을 민원 답변·권리 보호·부정 이용 대응에 이용합니다. 관리자 처리·증빙 열람 기록은 운영 책임 확인에 이용합니다.</li>
-<li><b>접속·보안</b>: 외부 호스팅·로그인 서비스의 IP 주소, 기기·브라우저 정보와 접속 기록 처리는 아래 업체별 정책에 따릅니다.</li>
-</ul>
-<p>정보는 회원 입력, 로그인 제공자, 서비스 이용 과정에서 수집합니다. 로그인·기본 기능은 계약 이행에 필요한 범위에서, 인증 정보는 신청 시 받은 동의에 따라 처리합니다. 인증 정보를 제출하지 않아도 회원 기능은 이용할 수 있으나 소속 회사가 표시되지 않고 회사 리뷰 작성과 게시물 신고를 할 수 없으며, 선택 기능의 정보는 해당 기능을 이용할 때 처리합니다.</p>
-<p>주민등록번호는 수집하지 않습니다. 증빙은 필요한 이름·소속·설계사 고유번호만 남기고 주소·주민등록번호·고객정보를 가려 주세요. 글과 AI 질문에도 타인의 개인정보·건강정보·계약번호·고객 자료를 넣지 마세요.</p>
-<h2>2. 공개 범위</h2>
-<p>일반 채널에는 회사명과 닉네임 첫 글자·별표 3개를 표시하고, 완전익명 채널에는 ‘익명’, 원글 작성자의 댓글에는 ‘글쓴이’를 표시합니다. 로그인하지 않은 방문자에게는 AI 첫 답변과 첫 댓글의 앞부분(약 두 줄)이 보이며, 완전익명 채널의 댓글은 보이지 않습니다. 본문 공개 범위는 글쓰기 화면에서 확인해 주세요. 인증용 실명·연락처·고유번호·증빙은 공개하지 않습니다.</p>
-<p>익명 표시는 공개 화면의 표시 방식입니다. 운영팀의 작성자 확인에는 사유를 기록하며, 공개 회원 명부나 회원별 공개 프로필은 제공하지 않습니다.</p>
-<h2>3. 보유·이용 기간</h2>
-<ul class="policy-list">
-<li><b>계정·프로필·인증 상태</b>: 회원 유지 중 보관합니다. 탈퇴 시 공개 프로필과 인증용 이름·연락처·고유번호·중복 확인값을 비우고, 로그인 계정은 증빙 정리 후 후속 절차로 삭제합니다.</li>
-<li><b>인증 증빙·심사용 원본</b>: 승인·반려 등 처리 후 30일이 지나면 정리 작업에서 증빙과 심사용 이름·연락처·고유번호 원본을 삭제합니다. 중복 확인값은 탈퇴 전까지, 미결 신청은 심사에 필요한 동안 보관합니다.</li>
-<li><b>미제출·실패·탈퇴 증빙</b>: 신청하지 않은 파일은 업로드 후 24시간이 지나면 정리 대상입니다. 신청 실패·탈퇴 시 남은 증빙은 정리 대상으로 등록한 뒤 후속 작업에서 삭제합니다.</li>
-<li><b>좋아요·저장·팔로우·알림·운영팀 문의</b>: 이용 중 보관하고 탈퇴 시 삭제합니다.</li>
-<li><b>글·댓글·리뷰</b>: 탈퇴 후에도 남습니다. 일반 작성자 표시는 ‘탈퇴한 회원’으로 바뀌며 익명 채널의 ‘익명’·‘글쓴이’는 유지합니다. 화면 삭제는 게시 중단이며 원문·작성자 계정 식별값의 즉시 파기가 아닙니다.</li>
-<li><b>신고·운영 기록</b>: 신고·감사 기록, 일부 가린 심사 결과(이름 첫 글자·고유번호 끝 4자리·회사 등), 파일 정리·AI 작업 이력에는 현재 자동 삭제 기한이 없습니다. 탈퇴로 모두 파기되지 않으며 개인정보 삭제·처리정지는 아래 방법으로 요청해 주세요.</li>
-</ul>
-<h2>4. 파기 절차·방법</h2>
-<p>정리 대상 증빙은 저장소에서 삭제하고 심사용 원본은 데이터베이스에서 비웁니다. 글자인식에 사용한 임시 사진은 처리 후 삭제합니다. 탈퇴 정보는 위 항목별로 즉시 또는 후속 정리 작업에서 삭제합니다.</p>
-<p>보유 목적이 끝나고 보존 근거가 없는 개인정보는 지체 없이 파기하는 것이 원칙입니다. 위에 적은 잔존 기록이 무기한 보관 동의를 뜻하지는 않습니다.</p>
-<h2>5. 제3자 제공·처리위탁·국외 이전</h2>
-<p>개인정보의 제3자 제공은 없습니다. 서비스 운영에 아래 외부 업체를 이용하며, Google의 계정·접속 정보 처리는 Google 자체 정책도 적용됩니다.</p>
-<div class="table-wrap"><table><caption>외부 업체별 업무·항목·처리 국가</caption><thead><tr><th scope="col">업체</th><th scope="col">업무</th><th scope="col">항목</th><th scope="col">국가</th></tr></thead><tbody>
-<tr><td><a class="text-link" href="https://supabase.com/privacy">Supabase</a></td><td>계정·로그인·데이터베이스·증빙 저장</td><td>1항의 기능별 정보</td><td>미국 등(저장 지역은 서비스 설정에 따름)</td></tr>
-<tr><td><a class="text-link" href="https://policies.google.com/privacy?hl=ko">Google</a></td><td>Google 로그인</td><td>이메일·계정 식별정보·접속 정보</td><td>미국 등</td></tr>
-<tr><td><a class="text-link" href="https://resend.com/legal/privacy-policy">Resend</a></td><td>로그인 메일 발송</td><td>이메일 주소·로그인 메일 내용</td><td>미국 등</td></tr>
-<tr><td><a class="text-link" href="https://docs.github.com/en/site-policy/privacy-policies/github-general-privacy-statement">GitHub Pages</a></td><td>웹 화면 제공</td><td>IP 주소 등 접속 기술 정보</td><td>미국 등</td></tr>
-<tr><td><a class="text-link" href="https://www.anthropic.com/legal/privacy">Anthropic(Claude)</a></td><td>보라 답변 생성</td><td>개인정보를 제거한 AI 허용 글·@보라 호출 글과 댓글·이어 묻기 흐름·공개 일반 채널 동료 글·댓글</td><td>미국 등</td></tr>
-</tbody></table></div>
-<p>가입·인증·서비스 이용, Google 로그인, 메일 요청, 웹 방문, 보라 답변 생성 시 각 업무에 필요한 정보를 HTTPS로 전송합니다. 외부 업체의 로그·백업 등은 각 서비스·계약의 보관 기준을 따르며 보험라이브 탈퇴만으로 모두 즉시 삭제되지는 않습니다.</p>
-<p>AI에 전달하는 글·댓글·대화에서 개인정보를 제거하며 계정의 이름·연락처·닉네임·증빙을 별도 입력하지 않습니다. 회원은 보라 답변에 답글로 이어서 물을 수 있고 첫 답변 포함 글당 최대 5회입니다. 댓글에 ‘@보라’를 붙이면 횟수 제한 없이 보라가 답글로 답합니다. 글쓴이가 채택·변경·취소할 수 있는 동료 답은 이후 보라 답변에서 우선 참고합니다.</p>
-<p>내 글의 보라 답변 생성을 원하지 않으면 ‘보라(AI) 답변 허용하기’를 끄세요. 다만 다른 회원이 댓글에서 ‘@보라’로 부르면 그 글의 제목·본문도 개인정보 제거 후 보라(AI)에 전달됩니다. 공개된 일반 채널의 글·댓글은 작성자 정보·개인정보를 제거한 뒤 다른 질문의 참고 내용으로 이용될 수 있습니다. 이미 전송한 내용과 공개된 답변은 자동 회수되지 않으므로 관련 요청은 운영팀 문의로 보내 주세요. Google 로그인 대신 이메일 로그인을 선택해도 Supabase·Resend를 이용합니다. 기본 기능의 국외 처리를 원하지 않으면 가입하지 않거나 탈퇴해야 하며 회원 기능은 이용하지 못합니다.</p>
-<h2>6. 자동 인증</h2>
-<p>기기 내 글자인식으로 증빙의 이름·14자리 설계사 고유번호·소속을 신청 정보와 비교해 일치하면 자동 승인, 명확히 다르면 자동 반려하며 불명확하면 운영자가 확인합니다. 결과는 인증 상태·회원 기능에 바로 반영되고 내 정보·알림으로 안내합니다. 이 과정에 외부 생성형 AI는 사용하지 않습니다.</p>
-<p>자동 인증의 설명·의견 제출·운영자 재검토는 ‘운영팀 문의’의 ‘개인정보 열람·정정·삭제 요청’으로 신청해 주세요.</p>
-<h2>7. 정보주체의 권리와 행사 방법</h2>
-<p>본인 또는 적법한 대리인은 열람·정정·삭제·처리정지·동의 철회와 자동화된 결정의 거부·설명·검토를 요청할 권리가 있습니다. 내 정보에서 닉네임 변경·탈퇴를, 그 밖의 요청은 로그인 후 ‘운영팀 문의’의 ‘개인정보 열람·정정·삭제 요청’에서 대상과 내용을 적어 신청해 주세요. 미인증·이용 정지 회원도 로그인 후 문의합니다.</p>
-<p>운영팀은 본인·대리권 확인에 필요한 최소 정보만 확인하고 법정 기한 안에 결과를 알립니다. 열람은 원칙적으로 10일, 자동화된 결정에 관한 요구는 30일 이내 처리하며 법에 따른 연기·거절은 사유와 이의제기 방법을 안내합니다. 탈퇴나 이용 제한 후에도 법정 권리는 유지됩니다.</p>
-<p>만 14세 미만은 가입 대상이 아닙니다.</p>
-<h2>8. 안전성 확보 조치</h2>
-<p>회원 상태·역할별 접근 제한, 비공개 증빙 저장과 짧은 유효기간의 접근 주소, HTTPS 전송을 적용합니다. 관리자 처리와 증빙 열람은 감사 기록으로 남깁니다.</p>
-<h2>9. 자동 수집 장치·브라우저 저장소</h2>
-<p>브라우저 저장소를 사용해 로그인 유지 정보, 작성 중인 글, 댓글 정렬 설정과 조회 중복 방지 정보를 보관합니다. 로그아웃하면 로그인 정보와 글 임시저장을 정리합니다. 브라우저 설정에서 사이트 데이터 저장을 차단하거나 삭제해 거부하며, 거부 시 로그인 유지·임시저장 기능이 제한됩니다.</p>
-<p>외부 로그인 서비스의 쿠키·저장 정보는 해당 업체 정책과 브라우저 설정에 따릅니다. 광고 추적·외부 광고 이미지·제3자 분석 스크립트는 넣지 않습니다.</p>
-<h2>10. 운영자·개인정보 보호책임자와 문의</h2>
-<p>운영자·개인정보 보호책임자: 김선미 · 이메일 <a class="text-link" href="mailto:bohumlive.help@gmail.com">bohumlive.help@gmail.com</a>. 개인정보 문의·권리행사·피해 구제 요청은 로그인 후 <a class="text-link" href="/help.html#inquiry">운영팀 문의</a> 또는 이메일로 보내 주세요.</p>
-<p>외부 구제기관: <a class="text-link" href="https://privacy.kisa.or.kr/">개인정보침해 신고센터</a>(118), <a class="text-link" href="https://www.kopico.go.kr/">개인정보 분쟁조정위원회</a>(1833-6972).</p>
-<h2>11. 방침 변경</h2>
-<p>변경 내용과 시행일은 서비스 공지와 이 페이지에 알리며, 별도 동의가 필요한 변경은 동의를 받습니다.</p>`,
-    rules: `<h1>커뮤니티 운영정책</h1>
-<p class="document-meta">시행일: 2026년 11월 11일 · 최종 수정일: 2026년 11월 22일 · 보험라이브</p>
-<p class="document-meta">변경 요지: 금지 행위와 신고·제재·이의신청 절차만 간결하게 정리했습니다.</p>
-<h2>1. 금지 행위</h2>
-<ul class="policy-list">
-<li>개인정보·고객자료·건강정보·계약번호 노출</li>
-<li>허위사실·명예훼손·위협·괴롭힘·혐오·차별</li>
-<li>불법촬영물·성착취물·음란물·범죄 조장·악성코드 등 불법정보</li>
-<li>저작물·영업비밀 무단 게시</li>
-<li>보험 가입·해지 유도, 고객 모집·상담 링크·모집 광고, 허위·과장 설명·고객정보 거래</li>
-<li>사칭·계정 거래·권한 우회·도배·좋아요와 리뷰 조작·악의적 신고</li>
-</ul>
-<p>익명 채널과 AI 질문에도 같은 기준을 적용합니다. 사실에 근거한 비판이나 불리한 회사 평가라는 이유만으로 제한하지 않습니다.</p>
-<p>AI는 보험 자료와 웹, 공개된 일반 채널의 동료 글·댓글을 참고하며 출처는 표시하지 않습니다. 회원 누구나 보라 답변에 답글로 이어서 물을 수 있고, 첫 답변 포함 글당 최대 5회입니다. 댓글에 ‘@보라’를 붙이면 어느 글에서든 횟수 제한 없이 보라가 답합니다.</p>
-<p>글쓴이는 동료 댓글 1개를 채택·변경·취소할 수 있습니다. AI 댓글과 자기 댓글은 채택할 수 없으며, 채택된 동료 답은 이후 보라 답변에서 우선 참고합니다.</p>
-<h2>2. 신고와 조치</h2>
-<p>설계사 인증을 마친 회원은 다른 회원의 글·댓글·리뷰와 AI 댓글을 신고합니다. 같은 콘텐츠에 서로 다른 회원의 신고가 3건 이상이면 자동으로 임시 가림하고 신고자·작성자에게 알립니다. 운영 공지는 자동 가림에서 제외하되 운영팀이 직접 검토합니다.</p>
-<p>소명된 권리침해 요청은 신고 수와 관계없이 지체 없이 검토합니다. 판단이 어렵거나 다툼이 예상될 때의 임시조치는 최대 30일이며, 소명 검토 후 복구 또는 최종 가림·삭제를 결정합니다. 미결 건은 기간 종료 후 자동 복구하며 불법정보·저작권 등 별도 법정 절차를 우선합니다.</p>
-<h2>3. 제재</h2>
-<p>위반 정도·피해·반복 여부에 따라 게시물 가림·삭제, 인증 보완·반려, 일시 이용 제한, 중대한·반복 위반의 계속적 이용 제한을 적용합니다. 긴급한 피해 방지에는 먼저 조치하고, 사유·결과를 안내해 소명을 받습니다.</p>
-<h2>4. 운영자와 이의신청</h2>
-<p>운영자: 김선미 · 이메일 <a class="text-link" href="mailto:bohumlive.help@gmail.com">bohumlive.help@gmail.com</a>. 로그인 후 <a class="text-link" href="/help.html#inquiry">운영팀 문의</a>(또는 이메일)에 ‘처리 결과 이의신청’이라고 적고 대상 주소·조치 내용·추가 소명을 보내 주세요.</p>
-<p>본인의 가려진 글에 있는 ‘내 글 조치에 이의신청’ 버튼도 이용해 주세요. 운영팀은 재검토 결과를 알리며 정당한 신고·이의제기를 이유로 불이익을 주지 않습니다.</p>`,
-    help: `<h1>운영 안내·권리침해 신고</h1>
-<p class="document-meta">시행일: 2026년 11월 11일 · 최종 수정일: 2026년 11월 22일 · 보험라이브</p>
-<p class="document-meta">변경 요지: 이용 순서와 신고·소명·문의 방법을 간결하게 정리했습니다.</p>
-<h2>1. 이용 순서</h2>
-<ol><li>Google 또는 이메일로 로그인합니다. 로그인하면 바로 글·댓글·좋아요·저장·팔로우를 이용합니다.</li><li>설계사 인증은 선택입니다. 인증하려면 이름·닉네임·소속·연락처·설계사 고유번호와 증빙 사진 1장을 제출합니다. 사진의 불필요한 개인정보는 가려 주세요.</li><li>인증이 승인되면 이름 옆 ‘소속 미확인’ 대신 회사 이름이 표시되고 회사 리뷰 작성과 게시물 신고를 할 수 있습니다. 결과는 내 정보·알림에서 확인합니다.</li></ol>
-<p>‘보라(AI) 답변 허용하기’를 켜면 보험 자료와 웹, 공개된 일반 채널의 동료 글·댓글을 참고한 AI 댓글이 출처 표시·사전 검수 없이 공개됩니다. 공식 자료를 확인하고 고객정보는 적지 마세요.</p>
-<p>회원 누구나 보라 답변의 ‘답글’로 이어서 물을 수 있고, 첫 답변 포함 글당 최대 5회입니다. 어느 글이든 댓글에 ‘@보라 질문’처럼 쓰면 횟수 제한 없이 보라가 답글로 답합니다. 글 제목·본문에 ‘@보라’를 쓰면 ‘보라(AI) 답변 허용하기’를 켠 것과 같으며, 둘 다 해도 보라는 한 번만 답합니다. 글쓴이는 동료 댓글 1개를 채택하고 변경·취소할 수 있습니다.</p>
-<h2>2. 권리침해 신고 방법</h2>
-<p>설계사 인증을 마친 회원은 게시물의 ‘신고’를 이용합니다. 피해자 본인이나 적법한 대리인은 로그인 후 아래 문의에서 ‘권리침해 신고’를 선택해 주세요. 설계사 미인증·이용 정지 회원도 문의하며, 신고 버튼의 횟수 제한과 별개로 접수합니다.</p>
-<ul class="policy-list"><li>대상 글·댓글·리뷰의 주소와 문제 부분</li><li>침해된 권리·구체적 사실과 본인 또는 대리인 여부</li><li>최소한의 소명 자료와 원하는 조치(삭제·접근 차단·반박 내용 게재)</li></ul>
-<p>주민등록번호·고객의 민감한 자료는 적지 마세요. 보완 요청과 답변은 서비스 내 알림으로 안내합니다.</p>
-<h2>3. 처리 절차</h2>
-<p>소명된 요청은 신고 수와 관계없이 지체 없이 검토해 필요한 조치를 합니다. 같은 콘텐츠에 서로 다른 회원 신고가 3건 이상이면 임시로 가리며, 운영 공지는 자동 가림 없이 직접 검토합니다.</p>
-<p>권리침해 판단이 어렵거나 다툼이 예상되면 정보통신망법 제44조의2에 따라 최대 30일 임시조치합니다. 조치 즉시 신청인·게시자에게 알리고 소명을 검토해 복구 또는 최종 가림·삭제를 결정하며, 미결 건은 기간 종료 후 자동 복구합니다.</p>
-<p>저작권은 저작권법 제103조의 중단·통지·재개 절차를 따르며, 불법정보 등 법적 삭제·차단 의무를 우선합니다.</p>
-<h2>4. 이의신청</h2>
-<p>문의 내용 첫머리에 ‘처리 결과 이의신청’을 적고 관련 주소·조치 결과·이유·추가 소명을 보내 주세요. 본인의 가려진 글에서는 ‘내 글 조치에 이의신청’ 버튼도 이용합니다. 운영팀은 소명을 검토해 결과를 알립니다.</p>
-<h2 id="inquiry">5. 운영자와 문의</h2>
-<p>운영자: 김선미 · 이메일 <a class="text-link" href="mailto:bohumlive.help@gmail.com">bohumlive.help@gmail.com</a>. 아래 ‘운영팀 문의’는 로그인 후 이용하며 답변은 알림으로 드립니다. 회원이 아니어도 권리침해 신고는 이메일로 보낼 수 있습니다.</p>
-<p>개인정보 열람·정정·삭제·처리정지·동의 철회와 자동 인증의 설명·재검토는 ‘개인정보 열람·정정·삭제 요청’을, 나머지는 해당 문의 종류를 선택해 주세요.</p>
-<!--inquiry-->`,
-  };
+  const policyHTML = $("[data-policy]")?.outerHTML;
   function inquiryForm() {
     if (!session)
       return `<p class="notice">문의는 로그인한 뒤 보낼 수 있어요. <a class="text-link" href="${E(loginUrl("/help.html#inquiry"))}">로그인하기</a></p>`;
@@ -1655,6 +1541,13 @@
       if (prev && prev.tagName === "P" && !prev.textContent.trim() && !prev.className) prev.remove();
       fa.prepend(b);
     });
+    const title = box.querySelector("h2");
+    if (title) {
+      title.id = "dialog-title";
+      $("#dialog").setAttribute("aria-labelledby", title.id);
+    } else {
+      $("#dialog").removeAttribute("aria-labelledby");
+    }
     $("#dialog").showModal();
   }
   function closeDialog() {
@@ -1897,7 +1790,7 @@
   async function refresh() {
     const stamp = ++renderId;
     current = null;
-    $("#content").innerHTML = skeleton;
+    if (!policyHTML || stamp > 1) $("#content").innerHTML = skeleton;
     try {
       const r = await sb.auth.getSession();
       session = r.data.session;
@@ -1921,7 +1814,7 @@
         }
       }
       let html;
-      if (policyDocs[page]) html = `<article class="section policy">${policyDocs[page].replace("<!--inquiry-->", inquiryForm())}</article>`;
+      if (policyHTML) html = page === "help" ? policyHTML.replace("<!--inquiry-->", () => inquiryForm()) : policyHTML;
       else {
         const renderers = {
           home,
@@ -2745,10 +2638,7 @@
   async function boot() {
     layout();
     if (!window.supabase || !window.BL_CONFIG?.url || !window.BL_CONFIG?.anonKey) {
-      if (policyDocs[page]) {
-        $("#content").innerHTML = `<article class="section policy">${policyDocs[page]}</article>`;
-        return;
-      }
+      if (policyHTML) return;
       $("#content").innerHTML =
         '<section class="section"><h1>서비스 연결을 준비하고 있어요</h1><p>잠시 후 다시 방문해 주세요.</p><a class="btn" href="/rules.html">운영정책 보기</a></section>';
       return;

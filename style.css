@@ -1613,7 +1613,12 @@ details > summary {
 .policy ol,
 .policy ul {
   padding-left: 22px;
-  list-style: initial;
+}
+.policy ol {
+  list-style: decimal;
+}
+.policy ul {
+  list-style: disc;
 }
 .policy li {
   margin: 8px 0;
@@ -2969,14 +2974,11 @@ dialog::backdrop {
     padding: 22px 0 10px;
   }
   .best-list {
-    display: grid;
-    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
-    grid-template-rows: repeat(5, auto);
-    grid-auto-flow: column;
+    column-count: 2;
     column-gap: 48px;
   }
-  .best-row:nth-child(5) {
-    border-bottom: 0;
+  .best-row {
+    break-inside: avoid;
   }
   .boxes {
     grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
@@ -3234,7 +3236,7 @@ dialog::backdrop {
   height: 32px;
   margin-right: -6px;
   padding: 0;
-  color: #b3b1bd;
+  color: #767182;
 }
 .item-mark svg.icon {
   width: 17px;
@@ -3653,7 +3655,7 @@ dialog::backdrop {
   width: 32px;
   height: 32px;
   margin-right: -6px;
-  color: #a5a3b0;
+  color: #767182;
 }
 .comment-tools .more-menu > summary svg.icon {
   width: 18px;
@@ -3838,7 +3840,7 @@ dialog::backdrop {
   font-weight: 600;
 }
 .write-form .write-body::placeholder {
-  color: #a8a6b3;
+  color: var(--muted);
   font-size: 14px;
   line-height: 1.7;
 }
@@ -4792,7 +4794,7 @@ h2 {
 .mention-bora { color: #5b46d6; font-weight: 700; }
 .mention-bora-btn { color: #5b46d6; border-color: #cfc3f3; margin-right: auto; }
 
-/* 2026-11-23 글쓰기 버튼을 보라색으로: 화면을 열면 둘레에 보라 물결이 세 번 퍼지고 멈춘다(움직임 줄이기 설정이면 없음) */
+/* 머리줄의 주 동작은 보라색으로 구분한다. */
 .header-tools .tool-write {
   padding: 0 13px 0 11px;
   border: 0;
@@ -4882,5 +4884,207 @@ h2 {
     25% { transform: rotate(-10deg); }
     50% { transform: rotate(10deg); }
     75% { transform: rotate(-10deg); }
+  }
+}
+
+/* 검색 입력의 테두리는 폼이 그리므로 초점도 폼에서 표시한다. */
+:is(.header-search, .home-search):focus-within {
+  outline: 2px solid var(--link);
+  outline-offset: 2px;
+}
+body[data-page] :is(input, textarea)::placeholder {
+  color: var(--muted);
+  opacity: 1;
+}
+.write-form :is(.write-channel, .write-title, .write-body):focus-visible {
+  outline: 2px solid var(--link);
+  outline-offset: -2px;
+}
+.policy {
+  font-size: 15px;
+  line-height: 1.75;
+}
+.policy h2 {
+  margin-bottom: 8px;
+}
+.policy .text-link,
+.auth-box .text-link,
+.channel-request .text-link {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.profile-line > :first-child {
+  flex: none;
+}
+.profile-line > :last-child {
+  min-width: 0;
+}
+@media (min-width: 800px) {
+  .side-best {
+    border-inline-start: 1px solid var(--line);
+    padding-inline-start: 20px;
+  }
+}
+
+@media (max-width: 799px) {
+  /* 가상 요소끼리 이웃 버튼을 덮지 않도록 터치 영역을 레이아웃에 포함한다. */
+  body[data-page] :is(a[href], button, summary, select),
+  body[data-page] :is(.switch, .check-line) {
+    min-width: 44px;
+    min-height: 44px;
+  }
+  .topbar {
+    display: grid;
+    grid-template-columns: minmax(44px, 1fr) auto;
+    gap: 0 4px;
+  }
+  .topbar .wordmark {
+    grid-area: 1 / 1;
+    justify-self: start;
+    max-width: 100%;
+  }
+  .wordmark picture {
+    display: block;
+    max-width: 100%;
+  }
+  .topbar .wm-logo {
+    width: 100px;
+    height: auto;
+  }
+  .topbar .header-tools {
+    grid-area: 1 / 2;
+    max-width: none;
+    gap: 4px;
+  }
+  .header-tools .header-user {
+    gap: 4px;
+  }
+  .header-user .header-name {
+    box-sizing: border-box;
+    margin: 0;
+    padding: 0;
+    line-height: 44px;
+  }
+  .header-user .header-logout::before {
+    content: none;
+  }
+  .notification-count {
+    top: 0;
+    right: 0;
+  }
+  .topbar .primary-nav {
+    grid-area: 2 / 1 / auto / -1;
+    height: auto;
+    gap: 12px;
+  }
+  .primary-nav a {
+    justify-content: center;
+  }
+  .header-tools :is(.tool-write, .header-login) {
+    border-radius: 22px;
+  }
+  .home-search {
+    height: 46px;
+    padding-right: 0;
+  }
+  .home-search input {
+    height: 44px;
+  }
+  .home-search button {
+    align-items: center;
+    justify-content: center;
+  }
+
+  .best-row {
+    grid-template-columns: minmax(56px, 21%) minmax(0, 1fr) auto;
+    column-gap: 8px;
+    padding: 4px 0;
+  }
+  .best-channel {
+    grid-column: auto;
+  }
+  .best-title,
+  .box-list li a {
+    white-space: normal;
+  }
+  :is(.best-channel, .best-title, .box-more, .group-label a, .box-list li a,
+      .box-head h2 a, .quiet-channels a, .channel-card h2 a, .list-sort a,
+      .breadcrumb a, .back-link, .notification-item h2 a, .comment-reply-context,
+      .verify-strip a, .ai-related-posts a, .admin-todo a) {
+    display: inline-flex;
+    align-items: center;
+  }
+  .box-more {
+    gap: 3px;
+  }
+  .list-title,
+  .comment-form-actions {
+    flex-wrap: wrap;
+  }
+  .post-body {
+    padding-top: 16px;
+  }
+  .switch-text small {
+    display: block;
+    margin: 2px 0 0;
+  }
+  .check-line {
+    align-items: center;
+  }
+  .check-line input {
+    margin-block: 0;
+  }
+  .help-tip {
+    border: 0;
+  }
+  .help-tip::before {
+    inset: auto;
+    width: 20px;
+    height: 20px;
+    border: 1px solid #827b90;
+    border-radius: 50%;
+  }
+  .footer-links {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr);
+    gap: 0 16px;
+  }
+  .footer-links a {
+    justify-self: start;
+  }
+  .field input[type="file"] {
+    min-height: 44px;
+  }
+  body[data-page] a.text-link,
+  .admin-page :is(.notice, .trend) a {
+    display: inline-flex;
+    align-items: center;
+    max-width: 100%;
+    vertical-align: middle;
+  }
+  .policy .table-wrap td:first-child {
+    min-width: 9em;
+  }
+  .bl-static :is(nav, .meta, li) a {
+    display: inline-flex;
+    align-items: center;
+    vertical-align: middle;
+    min-width: 44px;
+    min-height: 44px;
+    max-width: 100%;
+  }
+}
+@media (max-width: 480px) {
+  .comments-top .comment-form:not(.open) textarea {
+    min-height: calc(3em + 22px);
+  }
+}
+@media (max-width: 369px) {
+  .header-tools:has(.header-user) .tool-write .tool-label {
+    display: none;
+  }
+  .header-user .header-name {
+    display: block;
+    max-width: 44px;
   }
 }
