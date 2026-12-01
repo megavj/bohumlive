@@ -324,7 +324,8 @@
     return `<div class="notice-line" data-testid="notice-line">${list.slice(0, 3).map(row).join("")}</div>`;
   }
   async function home() {
-    const d = await read("home", { v: "3" });
+    // v4: 홈에 보이는 항목만 받는다(db/035, 2026-12-01). 서버 응답 0.18초→0.005초.
+    const d = await read("home", { v: "4" });
     channels = d.channels || [];
     const byId = Object.fromEntries(channels.map((c) => [c.id, c]));
     const boxes = (d.boxes || []).filter((b) => byId[b.channel_id]);
@@ -367,17 +368,18 @@
     const sort = params.get("sort") === "popular" ? "popular" : "latest";
     const listArgs = { ...(q ? { q } : {}), sort, limit: 20 };
     // 전체 목록·검색은 채널 확인을 기다릴 필요가 없다. 회원 상태는 이전과 같은 순서로 반영한다.
-    const [cd, unfiltered] = await Promise.all([
-      read("channels"),
-      id || slug ? null : fetchRead("posts", listArgs),
-    ]);
+    // 특정 채널은 채널 목록과 글을 한 번에 받는다(db/034 channel_feed, 2026-12-01). 서울↔서버 왕복 1회 절약.
+    const feed = id || slug ? await read("channel_feed", { ...listArgs, ...(id ? { channel_id: id } : { channel_slug: slug }) }) : null;
+    const [cd, unfiltered] = feed
+      ? [feed, null]
+      : await Promise.all([read("channels"), fetchRead("posts", listArgs)]);
     channels = cd.channels || [];
     if (!id && slug) id = channels.find((c) => c.slug === slug)?.id || "";
     const channel = channels.find((c) => c.id === id);
     const isSearch = page === "search";
     if (id && !channel && !isSearch) return empty("채널을 찾을 수 없어요.", "채널 목록에서 다시 골라 주세요.");
     if (id) listArgs.channel_id = id;
-    const d = unfiltered ? applyViewer(unfiltered) : await read("posts", listArgs);
+    const d = feed || applyViewer(unfiltered);
     const posts = d.posts || [];
     const opts = { mixed: !channel };
     current = { list: { args: listArgs, offset: posts.length, opts } };
