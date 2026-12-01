@@ -4864,3 +4864,41 @@ h2 {
 .bora-mention-hint.ok { color: #5b46d6; }
 .bora-mention-hint.warn { color: #b4541a; }
 .bora-mention-hint.info { color: #6b6585; font-weight: 500; }
+
+/* From Uiverse.io by SalladShooter - https://uiverse.io/SalladShooter/hot-rattlesnake-30
+   MIT License, Copyright (c) SalladShooter (SalladShooter)
+   좋아요 버튼: 원본의 하트 두 개·흔들림·점무늬 상자를 보라 색에 맞춰 옮김. 클래스는 like-로 한정. (2026-12-01 이사님 승인) */
+.like-btn .like-ico { width: 1.25em; height: 1.25em; flex: 0 0 auto; fill: currentColor; }
+.like-btn .like-ico-on { display: none; fill: #f52121; }
+.like-btn[aria-pressed="true"] .like-ico-off { display: none; }
+.like-btn[aria-pressed="true"] .like-ico-on { display: inline-block; }
+.post-actions .like-btn--post {
+  --like-dot-bg: #fbfafd;
+  --like-dot-color: #ebe8f1;
+  --like-dot-size: 1px;
+  --like-dot-space: 22px;
+  gap: 0.5em;
+  padding: 0 0.9em;
+  border: 1px solid var(--line);
+  border-radius: 0.35em;
+  background:
+    linear-gradient(90deg, var(--like-dot-bg) calc(var(--like-dot-space) - var(--like-dot-size)), transparent 1%) center / var(--like-dot-space) var(--like-dot-space),
+    linear-gradient(var(--like-dot-bg) calc(var(--like-dot-space) - var(--like-dot-size)), transparent 1%) center / var(--like-dot-space) var(--like-dot-space),
+    var(--like-dot-color);
+  box-shadow: 0 1px 6px rgba(36, 33, 43, 0.06);
+  color: var(--ink);
+  font-weight: 700;
+}
+.post-actions .like-btn--post .like-text { font-weight: 800; }
+.post-actions .like-btn--post:hover:not(:disabled) { border-color: #d9d3e6; }
+.post-actions .like-btn--post[aria-pressed="true"] { color: var(--ink); border-color: #f3c5c5; }
+.post-actions .like-btn--post:disabled { opacity: 0.6; cursor: default; }
+@media (prefers-reduced-motion: no-preference) {
+  .like-btn.toggle-pop .like-ico-on { animation: like-wiggle 0.5s ease-in-out; }
+  @keyframes like-wiggle {
+    0%, 100% { transform: rotate(0deg); }
+    25% { transform: rotate(-10deg); }
+    50% { transform: rotate(10deg); }
+    75% { transform: rotate(-10deg); }
+  }
+}
