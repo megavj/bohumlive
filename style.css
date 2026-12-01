@@ -5088,3 +5088,58 @@ body[data-page] :is(input, textarea)::placeholder {
     max-width: 44px;
   }
 }
+
+.bl-static-links {
+  width: calc(100% - 32px);
+  max-width: 1040px;
+  margin: 24px auto 0;
+  border-top: 1px solid var(--line);
+  font-size: 14px;
+}
+.bl-static-links > summary {
+  padding: 12px 0;
+  color: var(--muted);
+  font-weight: 600;
+}
+.bl-static-links > summary::marker {
+  color: var(--accent);
+}
+.bl-static-links-groups {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 2fr);
+  gap: 20px 36px;
+  padding: 12px 0;
+}
+.bl-static-links h2 {
+  margin: 0 0 8px;
+  font-size: 15px;
+}
+.bl-static-links ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.bl-static-links section:first-child ul {
+  display: flex;
+  flex-wrap: wrap;
+  align-content: start;
+  gap: 0 16px;
+}
+.bl-static-links a {
+  display: inline-block;
+  max-width: 100%;
+  padding: 4px 0;
+  color: var(--link);
+  overflow-wrap: anywhere;
+}
+.bl-static-links a:is(:hover, :focus-visible) {
+  text-decoration: underline;
+}
+@media (max-width: 799px) {
+  .bl-static-links-groups {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .bl-static-links a {
+    padding-block: 11px;
+  }
+}

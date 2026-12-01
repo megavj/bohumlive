@@ -479,6 +479,24 @@
       }
     } catch {} // 결과를 모르는 조회수 쓰기는 중복을 피하려고 재시도하지 않는다.
   }
+  function setPostCanonical(p) {
+    document.head.querySelector('link[rel="canonical"]')?.remove();
+    if (!p?.id || p.status !== "published" || p.anonymous || p.is_test || p.channel_name?.includes("익명")) return;
+    // 관리자에게만 보이는 글이나 아직 고정 화면이 없는 새 글은 대표 주소를 만들지 않는다.
+    const source = document.getElementById("bl-static-post-ids");
+    if (!source) return;
+    let ids;
+    try {
+      ids = JSON.parse(source.textContent);
+    } catch {
+      return;
+    }
+    if (!Array.isArray(ids) || !ids.includes(p.id)) return;
+    const link = document.createElement("link");
+    link.rel = "canonical";
+    link.href = `https://bohumlive.com/p/${encodeURIComponent(p.id)}/`;
+    document.head.append(link);
+  }
   function post(d) {
     if (!d) return empty("글을 선택해 주세요.", "홈이나 채널에서 읽을 글을 선택할 수 있어요.");
     const p = d.post;
@@ -647,6 +665,7 @@
     const d = await read("post", { id });
     if (!d.post) return refresh();
     current = d;
+    setPostCanonical(d.post);
     $("#comments").outerHTML = commentsSection(d);
     $$(".post-info .stat-comment, .post-comment-link").forEach((el) => {
       const n = num(d.post.comment_count);
@@ -1851,6 +1870,7 @@
   async function refresh() {
     const stamp = ++renderId;
     current = null;
+    if (page === "post") setPostCanonical(null);
     if (!policyHTML || stamp > 1) $("#content").innerHTML = skeleton;
     let postRead;
     try {
@@ -1923,6 +1943,7 @@
       if (session) rememberName();
       layout();
       $("#content").innerHTML = html;
+      if (postData?.post) setPostCanonical(postData.post);
       fillAside(stamp, postData?.bundle?.best);
       fillMorePosts(stamp, postData?.bundle?.more_posts);
       {
