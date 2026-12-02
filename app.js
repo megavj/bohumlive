@@ -18,6 +18,7 @@
     follow: "채널을 팔로우하려면 먼저 로그인해 주세요.",
     report: "신고하려면 먼저 로그인해 주세요. 처리 결과는 알림으로 알려 드려요.",
     read: "로그인하면 글 전체와 댓글을 볼 수 있어요.",
+    comment: "로그인하면 댓글을 쓰고 볼 수 있어요.",
   };
   const loginUrl = (returnTo = here(), why = "") => uri("login.html", { returnTo, ...(why ? { why } : {}) });
   const date = (v) =>
@@ -361,8 +362,17 @@
       .map((c) => `<a class="chip ${on(c.id === activeId)}" href="${uri("channel.html", { id: c.id })}">${E(c.name)}</a>`)
       .join("")}<a class="chip chip-more" href="/channels.html">채널 탐색 ›</a></nav>`;
   }
+  const searchTerm = (params.get("q") || "").trim();
+  const searchForm = (q) =>
+    `<form class="search-form" action="/search.html"><input name="q" aria-label="검색할 내용" value="${E(q)}" maxlength="100" placeholder="궁금한 내용을 검색하세요" required><button class="btn" type="submit">검색</button></form>`;
+  const searchHead = (q, sorter = "", count = 0) =>
+    `<header class="list-head"><div class="list-title"><h1>검색 결과</h1>${sorter}</div>${searchForm(q)}<p class="list-desc">${q ? `“${E(q)}” 검색 결과 ${count >= 20 ? "20개 이상" : `${count}개`}` : "검색어를 입력해 주세요."}</p></header>`;
+  const emptySearchHTML = page === "search" && !searchTerm
+    ? searchHead("") + empty("궁금한 내용을 찾아보세요.", "제목과 공개 범위에 맞는 본문을 검색합니다.")
+    : "";
   async function postList() {
-    const q = params.get("q") || "";
+    const isSearch = page === "search";
+    const q = isSearch ? searchTerm : params.get("q") || "";
     let id = params.get("id") || "";
     const slug = params.get("channel");
     const sort = params.get("sort") === "popular" ? "popular" : "latest";
@@ -376,7 +386,6 @@
     channels = cd.channels || [];
     if (!id && slug) id = channels.find((c) => c.slug === slug)?.id || "";
     const channel = channels.find((c) => c.id === id);
-    const isSearch = page === "search";
     if (id && !channel && !isSearch) return empty("채널을 찾을 수 없어요.", "채널 목록에서 다시 골라 주세요.");
     if (id) listArgs.channel_id = id;
     const d = feed || applyViewer(unfiltered);
@@ -387,18 +396,18 @@
       `<a class="${sort === key ? "active" : ""}" ${sort === key ? 'aria-current="true"' : ""} href="${uri(isSearch ? "search.html" : "channel.html", { ...(id ? { id } : {}), ...(q ? { q } : {}), ...(key === "popular" ? { sort: "popular" } : {}) })}">${label}</a>`;
     const sorter = `<nav class="list-sort" aria-label="정렬" data-testid="list-sort">${sortLink("latest", "최신순")}${sortLink("popular", "인기순")}</nav>`;
     const head = isSearch
-      ? `<header class="list-head"><div class="list-title"><h1>검색 결과</h1>${q ? sorter : ""}</div><form class="search-form" action="/search.html"><input name="q" aria-label="검색할 내용" value="${E(q)}" maxlength="100" placeholder="궁금한 내용을 검색하세요" required><button class="btn" type="submit">검색</button></form><p class="list-desc">${q ? `“${E(q)}” 검색 결과 ${posts.length >= 20 ? "20개 이상" : `${posts.length}개`}` : "검색어를 입력해 주세요."}</p></header>`
+      ? searchHead(q, sorter, posts.length)
       : `${channelChips(id, sort)}<header class="list-head"><div class="list-title"><h1>${E(channel?.name || (sort === "popular" ? "인기 글" : "전체 글"))}${channel?.anonymous ? ' <span class="tag anon-tag">완전 익명</span>' : ""}</h1>${channel ? `<button type="button" class="follow-chip" data-do="toggle" data-target="channel" data-kind="follow" data-id="${E(channel.id)}" aria-pressed="${!!channel.following}" data-on="팔로잉" data-off="팔로우">${channel.following ? "팔로잉" : "팔로우"}</button>` : ""}${sorter}</div>${channel?.description ? `<p class="list-desc">${E(channel.description)}</p>` : ""}${channel?.anonymous ? '<p class="list-desc">이 채널의 글과 댓글은 회사명·닉네임 없이 ‘익명’으로만 보여요. 운영자는 신고 처리 때만 기록을 남기고 작성자를 확인합니다.</p>' : ""}</header>${verifyStrip()}`;
-    return `${head}${isSearch && !q ? empty("궁금한 내용을 찾아보세요.", "제목과 공개 범위에 맞는 본문을 검색합니다.") : `<div class="item-list" data-post-list>${isSearch && !posts.length ? empty(`‘${q}’에 맞는 글이 없어요.`, "다른 낱말로 찾아보세요. 찾는 내용이 없으면 직접 질문을 올려 보세요.") : feeds(posts, opts)}</div>${posts.length >= 20 ? `<p class="more-wrap">${btn("더 보기", "more-posts", 'data-testid="more-posts"')}</p>` : ""}`}`;
+    return `${head}<div class="item-list" data-post-list>${isSearch && !posts.length ? empty(`‘${q}’에 맞는 글이 없어요.`, "다른 낱말로 찾아보세요. 찾는 내용이 없으면 직접 질문을 올려 보세요.") : feeds(posts, opts)}</div>${posts.length >= 20 ? `<p class="more-wrap">${btn("더 보기", "more-posts", 'data-testid="more-posts"')}</p>` : ""}`;
   }
   // ⋯ 메뉴: 링크 복사·신고·수정·삭제처럼 가끔 쓰는 기능을 접어 둔다.
   const moreMenu = (items, label = "더보기") =>
     `<details class="more-menu"><summary aria-label="${label}" title="${label}">${icon("more")}</summary><div class="more-list">${items.filter(Boolean).join("")}</div></details>`;
   // 손님·이용 정지 회원에게 보이는 짧은 잠금 안내 한 줄.
   // 손님은 로그인만 하면 읽고 쓸 수 있으므로(2026-11-12 결정) 인증 화면이 아니라 읽던 글로 돌아오게 한다.
-  function lockBar(text, label = "로그인하고 댓글 보기", hash = "#comments") {
+  function lockBar(text, label = "로그인하고 댓글 보기", hash = "#comments", why = "read") {
     const action = !session
-      ? `<a class="btn btn-primary btn-small" href="${E(loginUrl(here() + hash, "read"))}" data-testid="guest-lock-login">${E(label)}</a>`
+      ? `<a class="btn btn-primary btn-small" href="${E(loginUrl(here() + hash, why))}" data-testid="guest-lock-login">${E(label)}</a>`
       : viewer?.status === "suspended"
         ? '<a class="btn btn-small" href="/help.html">이용 정지 안내</a>'
         : viewer?.status === "pending"
@@ -630,6 +639,7 @@
     // 2026-11-20 비회원 댓글 미리보기: 서버가 AI 첫 답변 전체 + 사람 첫 댓글 앞부분만 준다(완전익명 제외).
     const preview = !canReadMember() && d.comments_preview === true && (d.comments || []).length ? d.comments : null;
     const more = Math.max(0, (Number(p.comment_count) || 0) - (preview ? preview.length : 0));
+    const completePreview = !session && preview && Number(p.comment_count) === preview.length && preview.every((c) => c.is_truncated === false);
     const previewHTML = preview
       ? `<div data-comment-list class="comment-guest-list" data-testid="comment-preview-list">${preview.map((c) => commentHTML(c, d)).join("")}</div>${lockBar(
           session
@@ -637,7 +647,9 @@
             : more > 0
               ? `로그인하면 댓글 ${num(more)}개를 더 볼 수 있어요.`
               : "로그인하면 댓글을 쓰고 이어서 볼 수 있어요.",
-          "로그인하고 댓글 더 보기",
+          completePreview ? "로그인하고 댓글 쓰기" : "로그인하고 댓글 더 보기",
+          "#comments",
+          completePreview ? "comment" : "read",
         )}`
       : "";
     const form = isVerified()
@@ -1017,10 +1029,14 @@
     // 알림 화면을 보고 있었다면 그 목록만 새로 그린다.
     if (page === "notifications") $("#content").innerHTML = await notifications();
   }
+  // 링크를 열 때만 읽음 실패를 무시한다. 빈 범위는 '모두 읽음'이므로 보내지 않는다.
+  function markLinkedNotification(el) {
+    const range = JSON.parse(el.dataset.read || "null");
+    return range && Object.keys(range).length ? act("notification_read", range).catch(() => null) : null;
+  }
   async function bellGo(el, event) {
     const href = el.getAttribute("href"),
-      r = JSON.parse(el.dataset.read || "null"),
-      marking = r ? act("notification_read", r).catch(() => null) : null;
+      marking = markLinkedNotification(el);
     if (event.metaKey || event.ctrlKey || event.shiftKey) {
       window.open(href, "_blank", "noopener");
       if (marking) {
@@ -1594,10 +1610,10 @@
   }
   const policyHTML = $("[data-policy]")?.outerHTML;
   function inquiryForm() {
-    if (!session)
-      return `<p class="notice">문의는 로그인한 뒤 보낼 수 있어요. <a class="text-link" href="${E(loginUrl("/help.html#inquiry"))}">로그인하기</a></p>`;
     // 채널 탐색의 '채널 요청하기'에서 오면 일반 문의 + [채널 요청] 말머리를 미리 채운다
     const chReq = params.get("topic") === "channel";
+    if (!session)
+      return `<p class="notice">문의는 로그인한 뒤 보낼 수 있어요. <a class="text-link" href="${E(loginUrl(chReq ? "/help.html?topic=channel#inquiry" : "/help.html#inquiry"))}">로그인하기</a></p>`;
     return `<form data-form="inquiry" class="inquiry-form">${select("kind", "문의 종류", [["", "선택하세요"], ["general", "일반 문의"], ["privacy", "개인정보 열람·정정·삭제 요청"], ["rights", "권리침해 신고"], ["account", "계정 문의"]], chReq ? "general" : "", 'required data-testid="inquiry-kind"')}${field("link", "관련 글 주소 (선택)", "text", "", 'maxlength="300" placeholder="글 화면 주소를 붙여 넣어 주세요"')}${area("body", "문의 내용", chReq ? "[채널 요청]\n채널 이름: \n필요한 이유: " : "", 'required minlength="5" maxlength="2000" data-testid="inquiry-body" placeholder="주민등록번호 등 필요 없는 개인정보는 적지 마세요."')}${formEnd("문의 보내기")}</form>`;
   }
   function dialog(html) {
@@ -1741,9 +1757,9 @@
   }
   function safeReturn(value = params.get("returnTo")) {
     try {
-      if (!value || !String(value).startsWith("/")) return "/me.html";
+      if (!value || !value.startsWith("/") || value.startsWith("//")) return "/me.html";
       const target = new URL(value, location.origin);
-      if (target.origin !== location.origin || /^\/(join|login|auth)(\.html)?$/.test(target.pathname)) return "/me.html";
+      if (target.origin !== location.origin || target.pathname.startsWith("//") || /^\/(join|login|auth)(\.html)?$/.test(target.pathname)) return "/me.html";
       return target.pathname + target.search + target.hash;
     } catch {
       return "/me.html";
@@ -1871,7 +1887,9 @@
     const stamp = ++renderId;
     current = null;
     if (page === "post") setPostCanonical(null);
-    if (!policyHTML || stamp > 1) $("#content").innerHTML = skeleton;
+    // 빈 검색은 회원 상태를 확인하는 동안에도 입력할 수 있다.
+    if (emptySearchHTML) $("#content").innerHTML = emptySearchHTML;
+    else if (!policyHTML || stamp > 1) $("#content").innerHTML = skeleton;
     let postRead;
     try {
       const r = await sb.auth.getSession();
@@ -1914,7 +1932,7 @@
       }
       let html;
       if (policyHTML) html = page === "help" ? policyHTML.replace("<!--inquiry-->", () => inquiryForm()) : policyHTML;
-      else {
+      else if (!emptySearchHTML) {
         const renderers = {
           home,
           channels: channelList,
@@ -1942,7 +1960,7 @@
       booting = false;
       if (session) rememberName();
       layout();
-      $("#content").innerHTML = html;
+      if (!emptySearchHTML) $("#content").innerHTML = html;
       if (postData?.post) setPostCanonical(postData.post);
       fillAside(stamp, postData?.bundle?.best);
       fillMorePosts(stamp, postData?.bundle?.more_posts);
@@ -1965,7 +1983,7 @@
       booting = false;
       layout();
       $("#content").innerHTML =
-        `<section class="section"><h1>${/fetch|network|Failed|Load failed/i.test(String(err?.message || "")) ? "인터넷 연결을 확인해 주세요" : "요청을 처리하지 못했어요"}</h1><p class="error" role="alert">${E(safeError(err))}</p>${btn("다시 시도", "refresh", "", true)} <a class="btn" href="/index.html">홈으로</a></section>`;
+        `<section class="section"><h1>${/fetch|network|Failed|Load failed/i.test(String(err?.message || "")) ? "인터넷 연결을 확인해 주세요" : "요청을 처리하지 못했어요"}</h1>${page === "search" ? searchForm(searchTerm) : ""}<p class="error" role="alert">${E(safeError(err))}</p>${btn("다시 시도", "refresh", "", true)} <a class="btn" href="/index.html">홈으로</a></section>`;
     } finally {
       if (stamp === renderId && pendingPostRead === postRead) pendingPostRead = null;
     }
@@ -2284,14 +2302,10 @@
       case "notification-channel-read":
         await act("notification_read", { channel_id: el.dataset.channel });
         return refresh();
-      case "notification-go": {
-        // 읽음 범위가 없으면 아무것도 읽음 처리하지 않는다({}는 '모두 읽음'이라 보내지 않음).
-        event.preventDefault();
-        const r = JSON.parse(el.dataset.read || "null");
-        if (r && Object.keys(r).length) await act("notification_read", r);
+      case "notification-go":
+        await markLinkedNotification(el);
         location.href = el.href;
         return;
-      }
       case "bell":
         if (bellOpen) closeBell(true);
         else openBell();
@@ -2744,6 +2758,10 @@
     layout();
     if (!window.supabase || !window.BL_CONFIG?.url || !window.BL_CONFIG?.anonKey) {
       if (policyHTML) return;
+      if (emptySearchHTML) {
+        $("#content").innerHTML = emptySearchHTML;
+        return;
+      }
       $("#content").innerHTML =
         '<section class="section"><h1>서비스 연결을 준비하고 있어요</h1><p>잠시 후 다시 방문해 주세요.</p><a class="btn" href="/rules.html">운영정책 보기</a></section>';
       return;

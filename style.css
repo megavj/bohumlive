@@ -5089,6 +5089,50 @@ body[data-page] :is(input, textarea)::placeholder {
   }
 }
 
+/* Post lists on the static channel pages. */
+main.bl-static > ul {
+  padding: 0;
+  border-top: 1px solid var(--line);
+}
+main.bl-static > ul > li {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) max-content;
+  align-items: center;
+  column-gap: 12px;
+  min-height: 52px;
+  border-bottom: 1px solid var(--line);
+}
+main.bl-static > ul > li > a {
+  display: flex;
+  align-items: center;
+  min-width: 0;
+  min-height: 44px;
+  padding: 6px 2px;
+  color: var(--link);
+  font-size: 15px;
+  font-weight: 600;
+  line-height: 1.45;
+  text-decoration: underline;
+  text-decoration-thickness: 1px;
+  text-underline-offset: 3px;
+}
+main.bl-static > ul > li > .meta {
+  display: block;
+  margin: 0;
+  color: var(--muted);
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+@media (max-width: 340px) {
+  main.bl-static > ul > li {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  main.bl-static > ul > li > .meta {
+    margin-bottom: 8px;
+  }
+}
+
 .bl-static-links {
   width: calc(100% - 32px);
   max-width: 1040px;
