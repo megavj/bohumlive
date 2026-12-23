@@ -506,7 +506,7 @@
     if (!Array.isArray(ids) || !ids.includes(p.id)) return;
     const link = document.createElement("link");
     link.rel = "canonical";
-    link.href = `https://bohumlive.com/p/${encodeURIComponent(p.id)}/`;
+    link.href = `https://bohumlive.com/post.html?id=${encodeURIComponent(p.id)}`;
     document.head.append(link);
   }
   function post(d) {
