@@ -1889,7 +1889,6 @@
   async function refresh() {
     const stamp = ++renderId;
     current = null;
-    if (page === "post") setPostCanonical(null);
     // 빈 검색은 회원 상태를 확인하는 동안에도 입력할 수 있다.
     if (emptySearchHTML) $("#content").innerHTML = emptySearchHTML;
     else if (!policyHTML || stamp > 1) $("#content").innerHTML = skeleton;
@@ -1964,7 +1963,11 @@
       if (session) rememberName();
       layout();
       if (!emptySearchHTML) $("#content").innerHTML = html;
-      if (postData?.post) setPostCanonical(postData.post);
+      // 처음 넣은 대표 주소는 글을 확인한 뒤 맞추고, 없는 글이면 지운다.
+      if (postData) {
+        setPostCanonical(postData.post);
+        if (!postData.post) document.title = "글 보기 | 보험라이브";
+      }
       fillAside(stamp, postData?.bundle?.best);
       fillMorePosts(stamp, postData?.bundle?.more_posts);
       {
