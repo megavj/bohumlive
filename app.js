@@ -1891,7 +1891,7 @@
     current = null;
     // 빈 검색은 회원 상태를 확인하는 동안에도 입력할 수 있다.
     if (emptySearchHTML) $("#content").innerHTML = emptySearchHTML;
-    else if (!policyHTML || stamp > 1) $("#content").innerHTML = skeleton;
+    else if (stamp > 1 || (!policyHTML && !$("#bl-first-post"))) $("#content").innerHTML = skeleton;
     let postRead;
     try {
       const r = await sb.auth.getSession();
@@ -1967,6 +1967,10 @@
       if (postData) {
         setPostCanonical(postData.post);
         if (!postData.post) document.title = "글 보기 | 보험라이브";
+        if (!document.head.querySelector('link[rel="canonical"]')) {
+          for (const tag of document.querySelectorAll('meta[name="description"],meta[property="og:description"]')) tag.content = '보험라이브 글 보기';
+          document.querySelector('meta[property="og:title"]')?.setAttribute('content','보험라이브');
+        }
       }
       fillAside(stamp, postData?.bundle?.best);
       fillMorePosts(stamp, postData?.bundle?.more_posts);
